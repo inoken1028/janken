@@ -13,7 +13,7 @@
       color: #2c3531;
       margin: 0;
       padding: 24px 16px;
-      line-height: 1.6;
+      line-height: 1.65;
     }
     .container {
       max-width: 780px;
@@ -196,24 +196,36 @@
     .bar-fill.high {
       background: #2e6f56;
     }
-    .mechanism-box {
+    .reveal-section {
+      display: none;
       background: #f8f7f3;
       border: 1px solid #e5e1d5;
       border-radius: 8px;
       padding: 16px 20px;
-      font-size: 13px;
-      color: #4a4842;
-    }
-    .mechanism-box h2 {
-      font-size: 14px;
-      margin: 0 0 8px 0;
+      font-size: 13.5px;
       color: #3d3b35;
+      margin-bottom: 14px;
+      animation: fadeIn 0.5s ease-out;
     }
-    .mechanism-box p {
-      margin: 0 0 8px 0;
+    .reveal-section.visible {
+      display: block;
     }
-    .mechanism-box p:last-child {
-      margin-bottom: 0;
+    .reveal-label {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6b6659;
+      background: #ebe7dc;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+    .reveal-section p {
+      margin: 0;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
   </style>
 </head>
@@ -226,20 +238,20 @@
 
     <div class="step-box">
       <div class="step-header">
-        <span class="step-title">1. 学習済みモデル（データの傾向をまとめたもの）を読み込む</span>
-        <span class="step-hint">Teachable Machine で発行した共有URLを貼り付けます</span>
+        <span class="step-title">操作手順</span>
+        <span class="step-hint">Teachable Machine で発行した共有URLを使用します</span>
       </div>
-      <input type="text" id="model-url" placeholder="https://teachablemachine.withgoogle.com/models/XXXXXX/">
+      <input type="text" id="model-url" placeholder="ここにモデルURL（https://teachablemachine.withgoogle.com/models/...）を貼り付け">
       <div class="btn-group">
-        <button id="start-btn" onclick="init()">カメラを起動してモデルを読み込む</button>
-        <button id="connect-btn" onclick="connectSerial()" disabled>micro:bit とUSBで接続する</button>
+        <button id="start-btn" onclick="init()">1. カメラを起動してモデルを読み込む</button>
+        <button id="connect-btn" onclick="connectSerial()" disabled>2. micro:bit とUSBで接続する</button>
       </div>
-      <div id="status">待機中：URLを入力して「カメラを起動してモデルを読み込む」を押してください。</div>
+      <div id="status">まずはモデルURLを貼り付けて「1. カメラを起動してモデルを読み込む」を押してください。</div>
     </div>
 
     <div class="main-grid">
       <div class="panel camera-wrapper" id="camera-card">
-        <div class="panel-title">現在の入力映像（テストデータ）</div>
+        <div class="panel-title">現在のカメラ映像（テストデータ）</div>
         <div id="webcam-container"></div>
         <div id="trigger-badge">判定待機中</div>
       </div>
@@ -248,19 +260,25 @@
         <div class="panel-title">分類の計算結果（各クラスの類似度）</div>
         <div id="label-container">
           <p style="color:#78909c; font-size:13px; margin: 20px 0;">
-            カメラを起動すると、あなたが学習させたサンプル画像群と現在の映像が何％似ているかが表示されます。
+            カメラを起動すると、学習させたサンプル画像群と現在の映像が何％似ているかが表示されます。
           </p>
         </div>
       </div>
     </div>
 
-    <div class="mechanism-box">
-      <h2>この仕組みの裏側：AIの正体は「統計的なパターン認識」</h2>
+    <!-- ステップ1完了後に表示される解説 -->
+    <div class="reveal-section" id="info-step1">
+      <div class="reveal-label">仕組みの解説 1：カメラとグラフの正体</div>
       <p>
-        カメラは「これはグーだ」と意味を理解しているわけではありません。事前に人間が与えた大量のサンプル画像（教師データ）から色や形の統計的な特徴を抽出しておく<strong>「機械学習」</strong>という手法を使っています。
+        カメラが「これはグーだ」と意味を理解しているわけではありません。事前に人間が与えた大量のサンプル画像から色や形の統計的な特徴を抽出しておく<strong>「機械学習」</strong>という手法を使っています。上のグラフは、今の映像がどの画像群の特徴に近いかを数値（％）で表したものです。
       </p>
+    </div>
+
+    <!-- ステップ2完了後に表示される解説 -->
+    <div class="reveal-section" id="info-step2">
+      <div class="reveal-label">仕組みの解説 2：AIの計算を道具として使う工夫</div>
       <p>
-        上のグラフは、今の映像がどのクラスの画像パターンに最も近いかを確率（％）で計算した結果です。このプログラムでは、確率が<strong>85%以上</strong>になったときだけ「十分な確信がある」とみなして micro:bit 側で手を確定させています。
+        機械学習が出す答えは「〇〇％似ている」という曖昧な確率です。そのまま使うと手を動かす途中の映像で誤作動するため、このシステムでは<strong>「確率85%以上が3回連続したときだけ確定する」</strong>という人間が書いたプログラム（しきい値処理）を組み合わせて制御しています。
       </p>
     </div>
   </div>
@@ -307,8 +325,11 @@
           labelContainer.appendChild(row);
         }
 
+        // ステップ1の解説を段階的に表示
+        document.getElementById("info-step1").classList.add("visible");
+
         document.getElementById("connect-btn").disabled = false;
-        document.getElementById("status").innerText = "モデルの読み込みが完了しました。次に「micro:bit とUSBで接続する」を押してください。";
+        document.getElementById("status").innerText = "グラフが動くのを確認したら、「2. micro:bit とUSBで接続する」を押してください。";
       } catch (e) {
         alert("モデルの読み込みに失敗しました。URLが正しいか確認してください。");
         document.getElementById("status").innerText = "エラー：モデルを読み込めませんでした。";
@@ -322,7 +343,11 @@
         const encoder = new TextEncoderStream();
         encoder.readable.pipeTo(port.writable);
         writer = encoder.writable.getWriter();
-        document.getElementById("status").innerText = "micro:bit と接続しました。カメラにポーズを映してください。";
+
+        // ステップ2の解説を段階的に表示
+        document.getElementById("info-step2").classList.add("visible");
+
+        document.getElementById("status").innerText = "micro:bit と接続しました。カメラにポーズを映してじゃんけんを始めてください。";
       } catch (e) {
         alert("micro:bit との接続がキャンセルされたか、失敗しました。");
       }
