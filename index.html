@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>AIじゃんけん ブリッジ</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; background: #f4f7f6; padding: 20px; }
+    .box { background: white; padding: 20px; border-radius: 10px; max-width: 500px; margin: auto; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    input { width: 80%; padding: 8px; margin: 10px 0; }
+    button { padding: 10px 20px; font-size: 16px; cursor: pointer; margin: 5px; border: none; border-radius: 5px; background: #2b8a3e; color: white; }
+    button:disabled { background: #ccc; }
+    #webcam-container { margin-top: 15px; }
+    #status { font-weight: bold; color: #1864ab; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>✊✌️🖐️ AIじゃんけん 通信ブリッジ</h2>
+    <p>1. Teachable MachineのモデルURLを入力</p>
+    <input type="text" id="model-url" placeholder="https://teachablemachine.withgoogle.com/models/XXXXXX/">
+    <br>
+    <button id="start-btn" onclick="init()">カメラ起動＆AI読込</button>
+    <button id="connect-btn" onclick="connectSerial()" disabled>micro:bitとUSB接続</button>
+    <div id="status">待機中...</div>
+    <div id="webcam-container"></div>
+    <div id="label-container"></div>
+  </div>
+
+  <script>
+    let model, webcam, maxPredictions;
+    let port, writer;
+    let lastSendTime = 0;
+
+    async function init() {
+      const url = document.getElementById("model-url").value.trim();
+      if (!url) return alert("モデルURLを入力してください");
+      document.getElementById("status").innerText = "AIモデルを読み込み中...";
+
+      model = await tmImage.load(url + "model.json", url + "metadata.json");
+      maxPredictions = model.getTotalClasses();
+
+      webcam = new tmImage.Webcam(250, 250, true);
+      await webcam.setup();
+      await webcam.play();
+      window.requestAnimationFrame(loop);
+
+      document.getElementById("webcam-container").appendChild(webcam.canvas);
+      document.getElementById("connect-btn").disabled = false;
+      document.getElementById("status").innerText = "カメラ起動完了！次にmicro:bitを接続してください。";
+    }
+
+    async function connectSerial() {
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        const encoder = new TextEncoderStream();
+        encoder.readable.pipeTo(port.writable);
+        writer = encoder.writable.getWriter();
+        document.getElementById("status").innerText = "micro:bit 接続完了！通信中...";
+      } catch (e) {
+        alert("接続に失敗しました: " + e);
+      }
+    }
+
+    async function loop() {
+      webcam.update();
+      await predict();
+      window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+      const prediction = await model.predict(webcam.canvas);
+      // 最も確率が高いクラスを探す
+      let best = prediction[0];
+      for (let i = 1; i < maxPredictions; i++) {
+        if (prediction[i].probability > best.probability) {
+          best = prediction[i];
+        }
+      }
+      const probPercent = Math.round(best.probability * 100);
+      document.getElementById("label-container").innerText = `判定: ${best.className} (${probPercent}%)`;
+
+      // 0.2秒ごとにmicro:bitへ「クラス名:確率」を送信（例: "Gu:95\n"）
+      const now = Date.now();
+      if (writer && now - lastSendTime > 200) {
+        await writer.write(`${best.className}:${probPercent}\n`);
+        lastSendTime = now;
+      }
+    }
+  </script>
+</body>
+</html>
